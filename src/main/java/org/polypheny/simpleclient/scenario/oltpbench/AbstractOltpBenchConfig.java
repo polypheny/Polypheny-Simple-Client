@@ -25,7 +25,6 @@
 package org.polypheny.simpleclient.scenario.oltpbench;
 
 import java.util.Map;
-import java.util.Properties;
 import org.polypheny.simpleclient.scenario.AbstractConfig;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -33,26 +32,20 @@ import org.w3c.dom.Element;
 
 public abstract class AbstractOltpBenchConfig extends AbstractConfig {
 
-    //public int batchSize;
     public int scaleFactor;
     public int warmupTime;
 
 
-    public AbstractOltpBenchConfig( Properties properties, int multiplier, String scenario, String system ) {
+    public AbstractOltpBenchConfig( Map<String, String> properties, int multiplier, String scenario, String system ) {
         super( scenario, system, properties );
 
-        //batchSize = getIntProperty( properties, "batchSize"); // 128
+        warmupTime = Integer.parseInt( cdlGetOrDefault( properties, "warmupTime", "0" ) );
         scaleFactor = multiplier;
-        warmupTime = 0;
-        //loaderThreads
     }
 
 
     public AbstractOltpBenchConfig( Map<String, String> cdl, String scenario, String system ) {
-        super( scenario, system, updateCdl( cdl ) );
-
-        warmupTime = Integer.parseInt( cdl.get( "warmupTime" ) );
-        scaleFactor = Integer.parseInt( cdl.get( "scaleFactor" ) );
+        this( updateCdl( cdl ), Integer.parseInt( cdlGetOrDefault( cdl, "scaleFactor", "1" ) ), scenario, system );
     }
 
 

@@ -1,7 +1,7 @@
 /*
  * The MIT License (MIT)
  *
- * Copyright (c) 2019-2021 The Polypheny Project
+ * Copyright (c) 2019-9/21/26, 2:56 PM The Polypheny Project
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"), to deal
@@ -22,31 +22,34 @@
  * SOFTWARE.
  */
 
-package org.polypheny.simpleclient.query;
+package org.polypheny.simpleclient;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Properties;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+public class Util {
+
+    private Util() {
+    }
 
 
-public record CottontailQuery( QueryType type, Object query ) {
-
-
-    public enum QueryType {
-        // DQL
-        QUERY, // Query
-        QUERY_BATCH, // List<Query>
-
-        // DML
-        INSERT, // InsertMessage
-        INSERT_BATCH, // List<InsertMessage>
-        UPDATE, // UpdateMessage
-        DELETE, // DeleteMessage
-
-        // DDL
-        SCHEMA_CREATE, // Schema
-        SCHEMA_DROP, // Schema
-
-        ENTITY_CREATE, // EntityDefintion
-        ENTITY_DROP, // Entity
-
-        TRUNCATE // Entity
+    public static Map<String, String> getProperties( String filename ) {
+        Properties props = new Properties();
+        try {
+            props.load( Objects.requireNonNull( ClassLoader.getSystemResourceAsStream( "org/polypheny/simpleclient/scenario/" + filename ) ) );
+        } catch ( IOException e ) {
+            log.error( "Exception while reading properties file", e );
+        }
+        Map<String, String> res = new HashMap<>();
+        for ( String key : props.stringPropertyNames() ) {
+            res.put( key, props.getProperty( key ) );
+        }
+        return res;
     }
 
 }

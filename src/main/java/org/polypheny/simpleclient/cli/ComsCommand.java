@@ -29,12 +29,10 @@ import com.github.rvesse.airline.annotations.AirlineModule;
 import com.github.rvesse.airline.annotations.Arguments;
 import com.github.rvesse.airline.annotations.Command;
 import com.github.rvesse.airline.annotations.Option;
-import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Objects;
-import java.util.Properties;
 import lombok.extern.slf4j.Slf4j;
+import org.polypheny.simpleclient.Util;
 import org.polypheny.simpleclient.executor.Executor;
 import org.polypheny.simpleclient.executor.Executor.ExecutorFactory;
 import org.polypheny.simpleclient.executor.MultiExecutorFactory;
@@ -90,26 +88,26 @@ public class ComsCommand implements CliRunnable {
                 System.exit( 1 );
             }
         }
-        this.config = new ComsConfig( getProperties().getProperty( "system" ), getProperties(), multiplier );
+        this.config = new ComsConfig( Util.getProperties( "coms/coms.properties" ), multiplier );
         //// Define executorFactory, depending on cli parameter
         ExecutorFactory executorFactory;
 
         try {
             switch ( args.getFirst().toLowerCase() ) {
                 case "schema":
-                    executorFactory = getExecutorFactory( true );
+                    executorFactory = getExecutorFactory();
                     ComsScenario.schema( executorFactory, config );
                     break;
                 case "data":
-                    executorFactory = getExecutorFactory( false );
+                    executorFactory = getExecutorFactory();
                     ComsScenario.data( executorFactory, config, multiplier );
                     break;
                 case "warmup":
-                    executorFactory = getExecutorFactory( true );
+                    executorFactory = getExecutorFactory();
                     ComsScenario.warmup( executorFactory, config );
                     break;
                 case "workload":
-                    executorFactory = getExecutorFactory( false );
+                    executorFactory = getExecutorFactory();
                     ComsScenario.workload( executorFactory, config, multiplier, writeCsv );
                     break;
                 default:
@@ -131,14 +129,14 @@ public class ComsCommand implements CliRunnable {
     }
 
 
-    private ExecutorFactory getExecutorFactory( boolean createDocker ) {
+    private ExecutorFactory getExecutorFactory( ) {
         return switch ( config.mode ) {
             case POLYPHENY -> new PolyphenyDbMultiExecutorFactory( polyphenyDbHost );
             case NATIVE -> new MultiExecutorFactory(
                     new PostgresExecutor.PostgresExecutorFactory( postgres, false ),
                     new NeoExecutorFactory( neo4j ),
                     new MongoQlExecutorFactory( mongoDB ) );
-            case SURREALDB -> new SurrealDBExecutorFactory( surrealHost, "8989", createDocker );
+            case SURREALDB -> new SurrealDBExecutorFactory( surrealHost, "8989" );
         };
     }
 
@@ -180,17 +178,6 @@ public class ComsCommand implements CliRunnable {
             return 0;
         }
 
-    }
-
-
-    private static Properties getProperties() {
-        Properties props = new Properties();
-        try {
-            props.load( Objects.requireNonNull( ClassLoader.getSystemResourceAsStream( "org/polypheny/simpleclient/scenario/coms/coms.properties" ) ) );
-        } catch ( IOException e ) {
-            log.error( "Exception while reading properties file", e );
-        }
-        return props;
     }
 
 }

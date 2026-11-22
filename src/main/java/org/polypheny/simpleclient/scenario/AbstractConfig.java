@@ -42,6 +42,7 @@ public abstract class AbstractConfig {
 
     public final String pdbBranch;
     public final String puiBranch;
+    public final String pdbCommit;
     public final boolean buildUi;
     public final boolean memoryCatalog;
     public final boolean resetCatalog;
@@ -69,53 +70,18 @@ public abstract class AbstractConfig {
     public final boolean workloadMonitoringLoadingData;
     public final boolean workloadMonitoringWarmup;
 
+    public final String lockingLevel;
+
     public final int progressReportBase = 100;
     public final String postgresImageVariant;
-
-
-    protected AbstractConfig( String scenario, String system, Properties properties ) {
-        this.scenario = scenario;
-        this.system = system;
-
-        pdbBranch = "proto-without-grpc";
-        puiBranch = "master";
-        buildUi = false;
-        resetCatalog = false;
-        memoryCatalog = false;
-        deployStoresUsingDocker = false;
-        restartAfterLoadingData = false;
-
-        dataStores.add( "hsqldb" );
-        planAndImplementationCaching = "Both";
-
-        router = "icarus"; // For old routing, to be removed
-
-        routers = new String[]{ "Simple", "Icarus", "FullPlacement" };
-        newTablePlacementStrategy = "All";
-        planSelectionStrategy = "Best";
-        preCostRatio = 50;
-        postCostRatio = 50;
-        routingCache = true;
-        postCostAggregation = "onWarmup";
-
-        numberOfThreads = getIntProperty( properties, "numberOfThreads" );
-        numberOfWarmUpIterations = getIntProperty( properties, "numberOfWarmUpIterations" );
-
-        workloadMonitoringExecutingWorkload = false;
-        workloadMonitoringLoadingData = true;
-        workloadMonitoringWarmup = true;
-        postgresImageVariant = getStringPropertyOrDefault( properties, "postgresImageVariant", "pgvector & PostGIS" );
-
-        // This is hacky but ensures that VersionSwitch is initialized when running tasks from CLI.
-        PolyphenyVersionSwitch.initialize( this );
-    }
 
 
     protected AbstractConfig( String scenario, String system, Map<String, String> cdl ) {
         this.system = system;
         this.scenario = scenario;
 
-        pdbBranch = cdl.get( "pdbBranch" );
+        pdbBranch = cdlGetOrDefault( cdl, "pdbBranch", "master" );
+        pdbCommit = cdl.getOrDefault( "pdbCommit", "" );
         puiBranch = "master";
         buildUi = false;
         resetCatalog = true;
@@ -125,20 +91,20 @@ public abstract class AbstractConfig {
             throw new RuntimeException( "Not allowed to restart Polypheny after loading data if using a non-persistent data store!" );
         }
 
-        deployStoresUsingDocker = Boolean.parseBoolean( cdlGetOrDefault( cdl, "deployStoresUsingDocker", "false" ) );
+        deployStoresUsingDocker = Boolean.parseBoolean( cdlGetOrDefault( cdl, "deployStoresUsingDocker", "true" ) );
 
-        memoryCatalog = Boolean.parseBoolean( cdl.get( "memoryCatalog" ) );
+        memoryCatalog = Boolean.parseBoolean( cdl.getOrDefault( "memoryCatalog", "false" ) );
 
         numberOfThreads = Integer.parseInt( cdl.get( "numberOfThreads" ) );
         numberOfWarmUpIterations = Integer.parseInt( cdlGetOrDefault( cdl, "numberOfWarmUpIterations", "4" ) );
 
-        String dataStoresStr = cdlGetOrDefault( cdl, "dataStore", null );
-        if ( dataStoresStr != null ) {
+        String dataStoresStr = cdlGetOrDefault( cdl, "dataStore", "hsqldb" );
+        if ( dataStoresStr != null && !dataStoresStr.isBlank() ) {
             dataStores.addAll( Arrays.asList( dataStoresStr.split( "_" ) ) );
         }
         planAndImplementationCaching = cdlGetOrDefault( cdl, "planAndImplementationCaching", "Both" );
 
-        router = cdl.get( "router" ); // For old routing, to be removed
+        router = cdl.getOrDefault( "router", "icarus" ); // For old routing, to be removed
 
         routers = cdlGetOrDefault( cdl, "routers", "Simple_Icarus_FullPlacement" ).split( "_" );
         newTablePlacementStrategy = cdlGetOrDefault( cdl, "newTablePlacementStrategy", "Single" );
@@ -152,7 +118,12 @@ public abstract class AbstractConfig {
         workloadMonitoringExecutingWorkload = Boolean.parseBoolean( cdlGetOrDefault( cdl, "workloadMonitoring", "false" ) );
         workloadMonitoringLoadingData = Boolean.parseBoolean( cdlGetOrDefault( cdl, "workloadMonitoringLoadingData", "false" ) );
         workloadMonitoringWarmup = Boolean.parseBoolean( cdlGetOrDefault( cdl, "workloadMonitoringWarmup", "true" ) );
+
+        lockingLevel = cdlGetOrDefault( cdl, "lockingLevel", null );
         postgresImageVariant = cdlGetOrDefault( cdl, "postgresImageVariant", "pgvector & PostGIS" );
+
+        // This is hacky but ensures that VersionSwitch is initialized when running tasks from CLI.
+        PolyphenyVersionSwitch.initialize( this );
     }
 
 
@@ -224,7 +195,7 @@ public abstract class AbstractConfig {
     }
 
 
-    protected String cdlGetOrDefault( Map<String, String> cdl, String key, String defaultValue ) {
+    protected static String cdlGetOrDefault( Map<String, String> cdl, String key, String defaultValue ) {
         if ( cdl.containsKey( key ) ) {
             return cdl.get( key );
         } else {
