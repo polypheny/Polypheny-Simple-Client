@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir \
     python-dateutil==2.9.0.post0 \
     ujson==5.11.0 \
     requests==2.32.5 \
+    pymongo==4.10.1 \
     polypheny==1.0.0
 
 # Polypheny 1.0.0 assumes one TCP read contains a whole response.

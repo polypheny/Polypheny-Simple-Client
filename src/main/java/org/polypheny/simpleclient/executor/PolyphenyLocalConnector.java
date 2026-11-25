@@ -110,7 +110,7 @@ public class PolyphenyLocalConnector implements PolyphenyConnector {
     }
 
 
-    private static void downloadJar( String buildServer, String branch, String commit, File jar ) {
+    public static void downloadJar( String buildServer, String branch, String commit, File jar ) {
         String newCommitId;
         if ( commit == null || commit.isEmpty() ) {
             log.warn( "Getting commit id for branch {} from GitHub", branch );

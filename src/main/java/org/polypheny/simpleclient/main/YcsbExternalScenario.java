@@ -18,7 +18,7 @@ public class YcsbExternalScenario {
     }
 
     public static void executeManaged( Path configuration, Path outputRoot ) throws IOException {
-        new YcsbBenchmarkJob( configuration, null ).runLocal( outputRoot );
+        new YcsbBenchmarkJob( configuration ).runLocal( outputRoot );
     }
 
     static Properties execute( YcsbConfig config, List<Phase> phases, Path outputRoot ) throws IOException {

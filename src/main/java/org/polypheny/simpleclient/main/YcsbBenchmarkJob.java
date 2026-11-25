@@ -1,6 +1,5 @@
 package org.polypheny.simpleclient.main;
 
-import ch.unibas.dmi.dbis.chronos.agent.ChronosHttpClient;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,8 +14,8 @@ final class YcsbBenchmarkJob extends ExternalBenchmarkJob {
 
     private YcsbConfig config;
 
-    YcsbBenchmarkJob( Path configFile, ChronosHttpClient statusClient ) {
-        super( "ycsb", configFile, statusClient );
+    YcsbBenchmarkJob( Path configFile ) {
+        super( "ycsb", configFile );
     }
 
     @Override
@@ -30,7 +29,7 @@ final class YcsbBenchmarkJob extends ExternalBenchmarkJob {
 
     @Override
     protected void startEnvironment() throws IOException, InterruptedException {
-        docker.startMongoBackedPolypheny( config );
+        startDocker( config );
         Path readinessConfig = Files.createTempFile( "ycsb-readiness-", ".properties" );
         try {
             config.writeSetupProperties( readinessConfig );

@@ -32,7 +32,6 @@ import com.github.rvesse.airline.annotations.Option;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
-import java.nio.file.Path;
 import java.util.Arrays;
 import org.polypheny.simpleclient.main.ChronosAgent;
 
@@ -75,13 +74,6 @@ public class ChronosCommand implements CliRunnable {
 
     @Option(name = { "--buildserver" }, title = "buildserver URL", description = "Use a buildserver to download JAR files and run them directly")
     public String buildServer = null;
-
-    @Option(name = { "--ycsb-config" }, description = "Run Docker YCSB using this local configuration file.")
-    private String ycsbConfig;
-
-
-    @Option(name = { "--ch2-config" }, description = "Run Docker CH2 using this local configuration file.")
-    private String ch2Config;
 
     @Override
     public int run() {
@@ -136,9 +128,7 @@ public class ChronosCommand implements CliRunnable {
             System.exit( 1 );
         }
         ChronosAgent aca = new ChronosAgent( address, port, secure, true, environment, supportedSystems,
-                writeCsv, dumpQueryList, buildServer,
-                Path.of( ycsbConfig != null ? ycsbConfig : "docker/ycsb/experiment.properties" ),
-                Path.of( ch2Config != null ? ch2Config : "docker/ch2/experiment.properties" ) );
+                writeCsv, dumpQueryList, buildServer );
         aca.setDaemon( false );
         if ( jobId != null ) {
             aca.setSingleJobId( jobId );

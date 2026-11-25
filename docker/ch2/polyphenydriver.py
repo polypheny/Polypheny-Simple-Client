@@ -181,7 +181,10 @@ class PolyphenyDriver(AbstractDriver):
         self.cursor.executeany(
             "mongo",
             query,
-            namespace=self.namespace
+            namespace=self.namespace,
+            # The Python driver's document pagination reads later frames as
+            # relational rows. Request all rows in the initial frame instead.
+            fetch_size=-1
         )
 
 
@@ -208,11 +211,15 @@ class PolyphenyDriver(AbstractDriver):
                 for field, value in update["$inc"].items()
             }
             update = {**update, "$inc": increments}
-        query = (
-            f"db.{collection}.updateOne("
-            f"{mql_json(filter)}, {mql_json(update)})"
-        )
-        self.executeMql(query)
+        # This MongoDB adapter executes only the first translated update stage.
+        # Apply fields separately, within the existing CH2 transaction.
+        for operator, fields in update.items():
+            for field, value in fields.items():
+                query = (
+                    f"db.{collection}.updateOne("
+                    f"{mql_json(filter)}, {mql_json({operator: {field: value}})})"
+                )
+                self.executeMql(query)
 
 
     def deleteOne(self, collection, filter):
@@ -247,27 +254,30 @@ class PolyphenyDriver(AbstractDriver):
         orders = constants.COLLECTIONS_DICT["orders"]
         customers = constants.COLLECTIONS_DICT["customer"]
 
+        # Read the warehouse's pending orders once. Keep only the oldest order
+        # per district without sorting or retaining all matching documents.
+        self.executeFind(neworders, {"no_w_id": w_id}, {"_id": 1, "no_d_id": 1, "no_o_id": 1})
+        oldest = {}
+        for no in self.cursor:
+            previous = oldest.get(no["no_d_id"])
+            if previous is None or no["no_o_id"] < previous["no_o_id"]:
+                oldest[no["no_d_id"]] = no
+
         result = []
         for d_id in range(1, constants.DISTRICTS_PER_WAREHOUSE + 1):
-            ## getNewOrder
-            no = self.findOne(neworders, {"no_d_id": d_id, "no_w_id": w_id}, sort={"no_o_id": 1})
+            no = oldest.get(d_id)
             if no is None:
                 continue
             assert len(no) > 0
             o_id = no["no_o_id"]
 
-            ## getCId
-            o = self.findOne(orders, {"o_id": o_id, "o_d_id": d_id, "o_w_id": w_id}, {"o_c_id": 1})
+            ## Get customer and order lines with one lookup.
+            o = self.findOne(orders, {"o_id": o_id, "o_d_id": d_id, "o_w_id": w_id},
+                             {"o_c_id": 1, "o_orderline": 1})
             assert o is not None
             c_id = o["o_c_id"]
-
-            ## sumOLAmount
-            orderLines = self.findOne(orders, {"o_id": o_id, "o_d_id": d_id, "o_w_id": w_id}, {"o_orderline": 1})
-            assert orderLines is not None
-
-            ol_total = sum(Decimal(str(ol["ol_amount"])) for ol in orderLines["o_orderline"])
-
-            lines = orderLines["o_orderline"]
+            lines = o["o_orderline"]
+            ol_total = sum(Decimal(str(ol["ol_amount"])) for ol in lines)
             for line in lines:
                 line["ol_delivery_d"] = ol_delivery_d
             self.updateOne(
@@ -398,6 +408,18 @@ class PolyphenyDriver(AbstractDriver):
         item_data = []
         total = 0
 
+        # Fetch each (warehouse, item) once, in the same transaction as the
+        # updates. Keep local changes so repeated order lines see prior writes.
+        stock_ids = {}
+        for warehouse_id, item_id in zip(i_w_ids, i_ids):
+            stock_ids.setdefault(warehouse_id, set()).add(item_id)
+        filters = [
+            {"s_w_id": warehouse_id, "s_i_id": {"$in": sorted(item_ids)}}
+            for warehouse_id, item_ids in sorted(stock_ids.items())
+        ]
+        stocks = self.findMany(stock, filters[0] if len(filters) == 1 else {"$or": filters})
+        stocks = {(row["s_w_id"], row["s_i_id"]): row for row in stocks}
+
         for i in range(ol_cnt):
             ol_number = i + 1
             ol_supply_w_id = i_w_ids[i]
@@ -410,7 +432,7 @@ class PolyphenyDriver(AbstractDriver):
             i_price = itemInfo["i_price"]
 
             ## getStockInfo
-            si = self.findOne(stock, {"s_i_id": ol_i_id, "s_w_id": ol_supply_w_id})
+            si = stocks.get((ol_supply_w_id, ol_i_id))
             assert si
 
             s_quantity = si["s_quantity"]
@@ -437,16 +459,18 @@ class PolyphenyDriver(AbstractDriver):
             if ol_supply_w_id != w_id:
                 s_remote_cnt += 1
 
+            changes = {
+                "s_quantity": s_quantity,
+                "s_ytd": s_ytd,
+                "s_order_cnt": s_order_cnt,
+                "s_remote_cnt": s_remote_cnt
+            }
             self.updateOne(
                 stock,
                 {"s_i_id": ol_i_id, "s_w_id": ol_supply_w_id},
-                {"$set": {
-                    "s_quantity": s_quantity,
-                    "s_ytd": s_ytd,
-                    "s_order_cnt": s_order_cnt,
-                    "s_remote_cnt": s_remote_cnt
-                }}
+                {"$set": changes}
             )
+            si.update(changes)
 
             if (constants.ORIGINAL_STRING in i_data
                     and constants.ORIGINAL_STRING in s_data):

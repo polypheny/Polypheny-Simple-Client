@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.apache.commons.io.FileUtils;
+import org.polypheny.simpleclient.executor.PolyphenyLocalConnector;
 import org.polypheny.simpleclient.scenario.external.ExternalConfig;
 
 final class ExternalDockerEnvironment implements AutoCloseable {
@@ -18,6 +20,7 @@ final class ExternalDockerEnvironment implements AutoCloseable {
     private final String polypheny;
     private final Path output;
     private boolean networkAttempted;
+    private boolean closed;
     private final List<String> containers = new ArrayList<>();
 
     ExternalDockerEnvironment( String benchmark, Path output ) {
@@ -29,12 +32,31 @@ final class ExternalDockerEnvironment implements AutoCloseable {
         this.output = output;
     }
 
-    void startMongoBackedPolypheny( ExternalConfig config ) throws IOException, InterruptedException {
+    void startMongoBackedPolypheny( ExternalConfig config, String buildServer, String branch, String commit ) throws IOException, InterruptedException {
         buildImage( config.buildContext, benchmark, config.imageName, config.buildTimeoutSeconds );
-        buildImage( config.buildContext, "polypheny", config.polyphenyImage, config.buildTimeoutSeconds );
+        buildPolyphenyImage( config, buildServer, branch, commit );
         createNetwork();
         startMongo( config.mongoImage, config.buildTimeoutSeconds, config.startupTimeoutSeconds );
         startPolypheny( config.polyphenyImage );
+    }
+
+    private void buildPolyphenyImage( ExternalConfig config, String buildServer, String branch, String commit ) throws IOException, InterruptedException {
+        if ( buildServer == null ) {
+            buildImage( config.buildContext, "polypheny", config.polyphenyImage, config.buildTimeoutSeconds );
+        } else {
+            Path context = Files.createTempDirectory( "polypheny-build-" );
+            try {
+                Path dockerfile = context.resolve( "docker/polypheny/Dockerfile" );
+                Files.createDirectories( dockerfile.getParent() );
+                Files.copy( config.buildContext.resolve( "docker/polypheny/Dockerfile" ), dockerfile );
+                Path jar = context.resolve( "dbms/build/libs/dbms-0.10.1-SNAPSHOT.jar" );
+                Files.createDirectories( jar.getParent() );
+                PolyphenyLocalConnector.downloadJar( buildServer, branch.trim(), commit == null ? "" : commit.trim(), jar.toFile() );
+                buildImage( context, "polypheny", config.polyphenyImage, config.buildTimeoutSeconds );
+            } finally {
+                FileUtils.deleteDirectory( context.toFile() );
+            }
+        }
     }
 
     private void createNetwork() throws IOException, InterruptedException {
@@ -118,6 +140,10 @@ final class ExternalDockerEnvironment implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
+        if ( closed ) {
+            return;
+        }
+        closed = true;
         // Finish cleanup even if the job was cancelled, then restore the interrupt flag.
         boolean interrupted = Thread.interrupted();
         IOException failure = new IOException( "Could not clean benchmark resources; see " + output );

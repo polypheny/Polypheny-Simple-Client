@@ -18,7 +18,7 @@ public class Ch2ExternalScenario {
     }
 
     public static void executeManaged( Path configuration, Path outputRoot ) throws IOException {
-        new Ch2BenchmarkJob( configuration, null ).runLocal( outputRoot );
+        new Ch2BenchmarkJob( configuration ).runLocal( outputRoot );
     }
 
     static Properties execute( Ch2Config config, List<Phase> phases, Path outputRoot ) throws IOException {

@@ -55,6 +55,7 @@ public class Ch2Config extends ExternalConfig {
         environment.put( "CH2_MONGO_HOST", properties.getProperty( "setup.mongoHost", "mongo" ) );
         environment.put( "CH2_MONGO_PORT", properties.getProperty( "setup.mongoPort", "27017" ) );
         environment.put( "CH2_BATCH_SIZE", Integer.toString( batchSize ) );
+        environment.put( "CH2_CREATE_INDEXES", properties.getProperty( "createIndexes", "true" ) );
         environment.put( "CH2_QUERY_LANGUAGE", language );
         environment.put( "CH2_QUERY_NAMESPACE", properties.getProperty( "analyticalNamespace", properties.getProperty( "namespace", "ch2" ) ) );
         environment.put( "CH2_QUERIES", properties.getProperty( "analyticalQueries", "" ) );
@@ -93,7 +94,7 @@ public class Ch2Config extends ExternalConfig {
     private static Properties loadManaged( Path base, Map<String, String> overrides, String network, String namespace ) throws IOException {
         for ( String key : overrides.keySet() ) {
             if ( !isCommonSetting( key ) && !Set.of( "warehouses", "transactionClients", "analyticalClients",
-                    "durationSeconds", "scaleFactor", "batchSize", "dataSeed", "analyticalQueriesFile", "analyticalQueries",
+                    "durationSeconds", "scaleFactor", "batchSize", "createIndexes", "dataSeed", "analyticalQueriesFile", "analyticalQueries",
                     "analyticalQueryLanguage", "user", "password" ).contains( key ) ) {
                 throw new IllegalArgumentException( "Unsupported CH2 job parameter: " + key );
             }

@@ -23,9 +23,9 @@
  */
 
 
-"""
+/*
 inspired by structure of: https://github.com/brianfrankcooper/YCSB/blob/master/mongodb/src/main/java/site/ycsb/db/MongoDbClient.java
-"""
+*/
 
 package org.polypheny.simpleclient.scenario.ycsb.binding;
 
@@ -51,6 +51,7 @@ import site.ycsb.ByteArrayByteIterator;
 import site.ycsb.ByteIterator;
 import site.ycsb.DB;
 import site.ycsb.DBException;
+import site.ycsb.RandomByteIterator;
 import site.ycsb.Status;
 import site.ycsb.measurements.Measurements;
 
@@ -373,8 +374,14 @@ public class PolyphenyMongoBinding extends DB {
             if ( json.length() > 1 ) {
                 json.append( ',' );
             }
-            json.append( quoteMongoString( entry.getKey() ) ).append( ':' )
-                    .append( quoteMongoString( entry.getValue().toString() ) );
+            json.append( quoteMongoString( entry.getKey() ) ).append( ':' );
+            ByteIterator value = entry.getValue();
+            if ( value.getClass() == ByteArrayByteIterator.class || value.getClass() == RandomByteIterator.class ) {
+                appendBytes( json, value.toArray() );
+            } else {
+                // Preserve custom toString() behavior, including StringByteIterator's Unicode values.
+                json.append( quoteMongoString( value.toString() ) );
+            }
         }
         return json.append( '}' ).toString();
     }
@@ -391,6 +398,35 @@ public class PolyphenyMongoBinding extends DB {
             json.append( quoteMongoString( field ) ).append( ":1" );
         }
         return json.append( '}' ).toString();
+    }
+
+    private static void appendBytes( StringBuilder result, byte[] value ) {
+        for ( byte b : value ) {
+            if ( b < 0 ) {
+                // Preserve ByteIterator's UTF-8 decoding for non-ASCII values.
+                result.append( quoteMongoString( new String( value, StandardCharsets.UTF_8 ) ) );
+                return;
+            }
+        }
+        // YCSB's random values are ASCII: avoid the decoded string and per-field JSON buffer.
+        result.append( '"' );
+        int plainRun = 0;
+        for ( byte b : value ) {
+            char c = (char) b;
+            boolean plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9') || c == '_' || c == ' ';
+            // Match quoteMongoString's escaping, including its 64-character run limit.
+            if ( plain && plainRun < 64 ) {
+                result.append( c );
+                plainRun++;
+            } else {
+                plainRun = 0;
+                result.append( '\\' ).append( 'u' )
+                        .append( JSON_HEX[(c >>> 12) & 15] ).append( JSON_HEX[(c >>> 8) & 15] )
+                        .append( JSON_HEX[(c >>> 4) & 15] ).append( JSON_HEX[c & 15] );
+            }
+        }
+        result.append( '"' );
     }
 
     private static String quoteMongoString( String value ) {

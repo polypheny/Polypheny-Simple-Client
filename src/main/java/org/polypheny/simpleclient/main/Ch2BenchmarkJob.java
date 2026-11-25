@@ -1,6 +1,5 @@
 package org.polypheny.simpleclient.main;
 
-import ch.unibas.dmi.dbis.chronos.agent.ChronosHttpClient;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -13,8 +12,8 @@ final class Ch2BenchmarkJob extends ExternalBenchmarkJob {
 
     private Ch2Config config;
 
-    Ch2BenchmarkJob( Path configFile, ChronosHttpClient statusClient ) {
-        super( "ch2", configFile, statusClient );
+    Ch2BenchmarkJob( Path configFile ) {
+        super( "ch2", configFile );
     }
 
     @Override
@@ -28,7 +27,7 @@ final class Ch2BenchmarkJob extends ExternalBenchmarkJob {
 
     @Override
     protected void startEnvironment() throws IOException, InterruptedException {
-        docker.startMongoBackedPolypheny( config );
+        startDocker( config );
         docker.awaitPolypheny( config.imageName, List.of( "python", "./setup.py", "--ready" ),
                 config.environment, null, config.startupTimeoutSeconds );
     }

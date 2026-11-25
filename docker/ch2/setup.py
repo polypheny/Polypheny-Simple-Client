@@ -3,6 +3,9 @@ import json
 import os
 import re
 import sys
+
+from bson import ObjectId
+from pymongo import MongoClient
 from contextlib import contextmanager
 
 import constants
@@ -57,6 +60,49 @@ def validate_load(warehouses, scale_factor, empty=False):
     return counts
 
 
+# Polypheny's MQL createIndex is not implemented. Create native indexes only
+# during setup; workload reads and writes continue to go through Polypheny.
+INDEXES = {
+    "item": [("i_id",)],
+    "warehouse": [("w_id",)],
+    "district": [("d_w_id", "d_id")],
+    "customer": [("c_w_id", "c_d_id", "c_id"), ("c_w_id", "c_d_id", "c_last")],
+    "stock": [("s_w_id", "s_i_id")],
+    "neworder": [("no_w_id", "no_d_id", "no_o_id")],
+    "orders": [("o_w_id", "o_d_id", "o_id"), ("o_w_id", "o_d_id", "o_c_id")],
+}
+
+
+def create_indexes(driver):
+    with MongoClient(os.environ.get("CH2_MONGO_HOST", "mongo"),
+                     int(os.environ.get("CH2_MONGO_PORT", "27017")),
+                     serverSelectionTimeoutMS=10000) as mongo:
+        for table, indexes in INDEXES.items():
+            collection = constants.COLLECTIONS_DICT[table]
+            marker = ObjectId()
+            driver.insertOne(collection, {"_id": str(marker)})
+            driver.connection.commit()
+            try:
+                # Discover the placement using the indexed marker, rather than
+                # assuming Polypheny's physical database/collection names.
+                matches = []
+                for database in mongo.list_database_names():
+                    if database in ("admin", "config", "local"):
+                        continue
+                    for name in mongo[database].list_collection_names():
+                        physical = mongo[database][name]
+                        if not name.startswith("system.") and physical.find_one({"_id": {"$in": [marker, str(marker)]}}, {"_id": 1}):
+                            matches.append(physical)
+                if len(matches) != 1:
+                    raise RuntimeError(f"Expected one MongoDB placement for {collection}, found {len(matches)}")
+                for fields in indexes:
+                    matches[0].create_index([(field, 1) for field in fields], name="ch2_" + "_".join(fields))
+                print(f"CH2 setup: indexes created for {collection}", flush=True)
+            finally:
+                driver.deleteOne(collection, {"_id": str(marker)})
+                driver.connection.commit()
+
+
 def main():
     config = {key: default for key, (_, default) in PolyphenyDriver.DEFAULT_CONFIG.items()}
     namespace = config["namespace"]
@@ -87,6 +133,9 @@ def main():
         for table in constants.CH2_TABLE_COLUMNS:
             collection = constants.COLLECTIONS_DICT[table]
             driver.executeMql(f"db.createCollection({json.dumps(collection)}){placement}")
+        driver.connection.commit()
+        if os.environ.get("CH2_CREATE_INDEXES", "true").lower() == "true":
+            create_indexes(driver)
 
 
 if __name__ == "__main__":
