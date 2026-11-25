@@ -68,11 +68,11 @@ public class CreateRealFeature extends QueryBuilder {
 
         @Override
         public String getSql() {
-            String elementsNullable = supportsNotNullArray ? " NOT NULL " : " ";
+            String arrayType = supportsNotNullArray ? " VECTOR(" + this.dimension + ")" : " ARRAY(1, " + this.dimension + ")";
             String sql = "CREATE TABLE knn_realfeature ("
                     + "id INTEGER NOT NULL, "
                     + "category VARCHAR(50), "
-                    + "feature REAL" + elementsNullable + "ARRAY(1, " + this.dimension + "), "
+                    + "feature REAL" + arrayType + ", "
                     + "PRIMARY KEY(id))";
             if ( this.store != null ) {
                 sql += " ON STORE \"" + this.store + "\"";

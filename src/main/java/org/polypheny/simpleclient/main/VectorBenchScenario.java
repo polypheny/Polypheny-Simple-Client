@@ -25,6 +25,7 @@
 package org.polypheny.simpleclient.main;
 
 import lombok.extern.slf4j.Slf4j;
+import org.polypheny.simpleclient.Util;
 import org.polypheny.simpleclient.executor.Executor.ExecutorFactory;
 import org.polypheny.simpleclient.executor.PostgresExecutor.PostgresExecutorFactory;
 import org.polypheny.simpleclient.executor.ExecutorException;
@@ -39,21 +40,20 @@ import org.polypheny.simpleclient.scenario.vectorbench.queryBuilder.postgres.dql
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.util.Objects;
-import java.util.Properties;
+import java.util.Map;
 
 @Slf4j
 public class VectorBenchScenario {
 
     public static void schema( ExecutorFactory executorFactory, boolean commitAfterEveryQuery ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         VectorBench vectorBench = new VectorBench( executorFactory, config, commitAfterEveryQuery, false );
         vectorBench.createSchema( null, true );
     }
 
 
     public static void pgSchema( boolean commitAfterEveryQuery ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         PgVectorBench vectorBench = new PgVectorBench( factory, config, commitAfterEveryQuery, false );
         vectorBench.createSchema( null, true );
@@ -61,14 +61,14 @@ public class VectorBenchScenario {
 
 
     public static void index( ExecutorFactory executorFactory, boolean commitAfterEveryQuery ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         VectorBench vectorBench = new VectorBench( executorFactory, config, commitAfterEveryQuery, false );
         vectorBench.createIndex();
     }
 
 
     public static void pgIndex( boolean commitAfterEveryQuery ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         PgVectorBench vectorBench = new PgVectorBench( factory, config, commitAfterEveryQuery, false );
         vectorBench.createIndex();
@@ -76,26 +76,26 @@ public class VectorBenchScenario {
 
 
     public static void groundTruth( ExecutorFactory executorFactory ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         runRecall( executorFactory, config, polyphenyKnnBuilder( config ), true );
     }
 
 
     public static void recall( ExecutorFactory executorFactory ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         runRecall( executorFactory, config, polyphenyKnnBuilder( config ), false );
     }
 
 
     public static void pgGroundTruth() {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         runRecall( factory, config, pgKnnBuilder( config ), true );
     }
 
 
     public static void pgRecall() {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), 1 );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         runRecall( factory, config, pgKnnBuilder( config ), false );
     }
@@ -143,7 +143,7 @@ public class VectorBenchScenario {
 
 
     public static void data( ExecutorFactory executorFactory, int multiplier, boolean commitAfterEveryQuery ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), multiplier );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", multiplier );
         VectorBench vectorBench = new VectorBench( executorFactory, config, commitAfterEveryQuery, false );
 
         ProgressReporter progressReporter = new ProgressBar( config.numberOfThreads, config.progressReportBase );
@@ -152,7 +152,7 @@ public class VectorBenchScenario {
 
 
     public static void pgData( int multiplier, boolean commitAfterEveryQuery ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), multiplier );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", multiplier );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         PgVectorBench bench = new PgVectorBench( factory, config, commitAfterEveryQuery, false );
         ProgressReporter progressReporter = new ProgressBar( config.numberOfThreads, config.progressReportBase );
@@ -161,7 +161,7 @@ public class VectorBenchScenario {
 
 
     public static void workload( ExecutorFactory executorFactory, int multiplier, boolean commitAfterEveryQuery, boolean writeCsv, boolean dumpQueryList ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), multiplier );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", multiplier );
         VectorBench vectorBench = new VectorBench( executorFactory, config, commitAfterEveryQuery, dumpQueryList );
 
         final CsvWriter csvWriter;
@@ -177,7 +177,7 @@ public class VectorBenchScenario {
 
 
     public static void pgWorkload( int multiplier, boolean commitAfterEveryQuery, boolean writeCsv, boolean dumpQueryList ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), multiplier );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", multiplier );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         PgVectorBench bench = new PgVectorBench( factory, config, commitAfterEveryQuery, dumpQueryList );
         CsvWriter csvWriter = writeCsv ? new CsvWriter( "results-pg.csv" ) : null;
@@ -188,7 +188,7 @@ public class VectorBenchScenario {
 
 
     public static void warmup( ExecutorFactory executorFactory, int multiplier, boolean commitAfterEveryQuery, boolean dumpQueryList ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), multiplier );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", multiplier );
         VectorBench vectorBench = new VectorBench( executorFactory, config, commitAfterEveryQuery, dumpQueryList );
 
         ProgressReporter progressReporter = new ProgressBar( config.numberOfThreads, config.progressReportBase );
@@ -197,7 +197,7 @@ public class VectorBenchScenario {
 
 
     public static void pgWarmup( int multiplier, boolean commitAfterEveryQuery, boolean dumpQueryList ) {
-        VectorBenchConfig config = new VectorBenchConfig( getProperties(), multiplier );
+        VectorBenchConfig config = new VectorBenchConfig( getProperties(), "polypheny-jdbc", multiplier );
         ExecutorFactory factory = new PostgresExecutorFactory( config.postgresHost, false );
         PgVectorBench bench = new PgVectorBench( factory, config, commitAfterEveryQuery, dumpQueryList );
         ProgressReporter progressReporter = new ProgressBar( config.numberOfThreads, config.progressReportBase );
@@ -206,18 +206,12 @@ public class VectorBenchScenario {
 
 
     public static boolean isPostgresMode() {
-        return new VectorBenchConfig( getProperties(), 1 ).mode.equalsIgnoreCase( "postgres" );
+        return new VectorBenchConfig( getProperties(), "polypheny-jdbc", 1 ).mode.equalsIgnoreCase( "postgres" );
     }
 
 
-    private static Properties getProperties() {
-        Properties props = new Properties();
-        try {
-            props.load( Objects.requireNonNull( ClassLoader.getSystemResourceAsStream( "org/polypheny/simpleclient/scenario/vectorbench/vector.properties" ) ) );
-        } catch ( IOException e ) {
-            log.error( "Exception while reading properties file", e );
-        }
-        return props;
+    private static Map<String, String> getProperties() {
+        return Util.getProperties( "vectorbench/vector.properties" );
     }
 
 }

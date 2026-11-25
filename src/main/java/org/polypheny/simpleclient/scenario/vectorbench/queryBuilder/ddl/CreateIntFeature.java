@@ -68,8 +68,8 @@ public class CreateIntFeature extends QueryBuilder {
 
         @Override
         public String getSql() {
-            String elementsNullable = supportsNotNullArray ? " NOT NULL " : " ";
-            String sql = "CREATE TABLE knn_intfeature (id INTEGER NOT NULL, feature INTEGER" + elementsNullable + "ARRAY(1, " + this.dimension + "), PRIMARY KEY(id))";
+            String arrayType = supportsNotNullArray ? " VECTOR(" + this.dimension + ")" : " ARRAY(1, " + this.dimension + ")";
+            String sql = "CREATE TABLE knn_intfeature (id INTEGER NOT NULL, feature INTEGER" + arrayType + ", PRIMARY KEY(id))";
             if ( this.store != null ) {
                 sql += " ON STORE \"" + this.store + "\"";
             }

@@ -26,7 +26,6 @@
 package org.polypheny.simpleclient.scenario.vectorbench;
 
 import java.util.Map;
-import java.util.Properties;
 import java.util.Random;
 import lombok.extern.slf4j.Slf4j;
 import org.polypheny.simpleclient.scenario.AbstractConfig;
@@ -83,68 +82,8 @@ public class VectorBenchConfig extends AbstractConfig {
     public boolean supportsNotNullArray;
 
 
-    public VectorBenchConfig(Properties properties, int multiplier ) {
-        super( "knnBench", "polypheny-jdbc", properties );
-
-        mode = getStringProperty( properties, "mode" );
-        dataStoreFeature = getStringProperty( properties,"dataStoreFeature" );
-        dataStoreMetadata = getStringProperty( properties, "dataStoreMeta" );
-        supportsNotNullArray = getBooleanProperty( properties, "supportsNotNullArray" );
-
-        if ( dataStoreFeature.equals( dataStoreMetadata ) ) {
-            dataStores.add( dataStoreFeature );
-        } else {
-            dataStores.add( dataStoreFeature );
-            dataStores.add( dataStoreMetadata );
-        }
-        //dataStores.add( "cottontail" );
-
-        postgresHost = getStringProperty( properties, "postgresHost" );
-
-        if ( getBooleanProperty( properties, "useRandomSeeds" ) ) {
-            Random tempRand = new Random();
-            randomSeedInsert = tempRand.nextLong();
-            randomSeedQuery = tempRand.nextLong();
-        } else {
-            randomSeedInsert = getLongProperty( properties, "randomSeedInsert" );
-            randomSeedQuery = getLongProperty( properties, "randomSeedQuery" );
-        }
-
-        dimensionFeatureVectors = getIntProperty( properties, "dimensionFeatureVectors" );
-        batchSizeInserts = getIntProperty( properties, "batchSizeInserts" );
-        numberOfEntries = getIntProperty( properties, "numberOfEntries" ) * multiplier;
-
-        batchSizeQueries = getIntProperty( properties, "batchSizeQueries" );
-        numberOfSimpleKnnIntFeatureQueries = getIntProperty( properties, "numberOfSimpleKnnIntFeatureQueries" ) * multiplier;
-        numberOfSimpleKnnRealFeatureQueries = getIntProperty( properties, "numberOfSimpleKnnRealFeatureQueries" ) * multiplier;
-        numberOfSimpleMetadataQueries = getIntProperty( properties, "numberOfSimpleMetadataQueries" ) * multiplier;
-        numberOfSimpleKnnIdIntFeatureQueries = getIntProperty( properties, "numberOfSimpleKnnIdIntFeatureQueries" ) * multiplier;
-        numberOfSimpleKnnIdRealFeatureQueries = getIntProperty( properties, "numberOfSimpleKnnIdRealFeatureQueries" ) * multiplier;
-        numberOfMetadataKnnIntFeatureQueries = getIntProperty( properties, "numberOfMetadataKnnIntFeatureQueries" ) * multiplier;
-        numberOfMetadataKnnRealFeatureQueries = getIntProperty( properties, "numberOfMetadataKnnRealFeatureQueries" ) * multiplier;
-        numberOfSimpleKnnRealCrossJoinQueries = getIntProperty( properties, "numberOfSimpleKnnRealCrossJoinQueries" ) * multiplier;
-        numberOfMetadataKnnRealCrossJoinQueries = getIntProperty( properties, "numberOfMetadataKnnRealCrossJoinQueries" ) * multiplier;
-        numberOfSimpleKnnRealFeatureFilteredQueries = getIntProperty( properties, "numberOfSimpleKnnRealFeatureFilteredQueries" ) * multiplier;
-        numberOfSimpleKnnBooleanFeatureQueries = getIntProperty( properties, "numberOfSimpleKnnBooleanFeatureQueries" ) * multiplier;
-        numberOfSimpleKnnBooleanFeatureFilteredQueries = getIntProperty( properties, "numberOfSimpleKnnBooleanFeatureFilteredQueries" ) * multiplier;
-
-        limitKnnQueries = getIntProperty( properties, "limitKnnQueries" );
-        distanceNorm = getStringProperty( properties, "distanceNorm" );
-        booleanDistanceNorm = getStringProperty( properties, "booleanDistanceNorm" );
-
-        useIndex = getBooleanProperty( properties, "useIndex" );
-        indexMethod = getStringProperty( properties, "indexMethod" );
-        indexM = getIntProperty( properties, "indexM" );
-        indexEfConstruction = getIntProperty( properties, "indexEfConstruction" );
-        indexLists = getIntProperty( properties, "indexLists" );
-        queryEfSearch = getIntProperty( properties, "queryEfSearch" );
-        queryProbes = getIntProperty( properties, "queryProbes" );
-        numberOfRecallQueries = getIntProperty( properties, "numberOfRecallQueries" );
-    }
-
-
-    public VectorBenchConfig(Map<String, String> cdl ) {
-        super( "gavel", cdl.get( "store" ), cdl );
+    public VectorBenchConfig( Map<String, String> cdl, String system, int multiplier ) {
+        super( "vectorBench", system, cdl );
 
         mode = cdlGetOrDefault( cdl, "mode", "polypheny" );
         dataStoreFeature = cdl.get( "dataStoreFeature" );
@@ -170,21 +109,21 @@ public class VectorBenchConfig extends AbstractConfig {
 
         dimensionFeatureVectors = Integer.parseInt( cdl.get( "dimensionFeatureVectors" ) );
         batchSizeInserts = Integer.parseInt( cdl.get( "batchSizeInserts" ) );
-        numberOfEntries = Integer.parseInt( cdl.get( "numberOfEntries" ) );
+        numberOfEntries = Integer.parseInt( cdl.get( "numberOfEntries" ) ) * multiplier;
 
         batchSizeQueries = Integer.parseInt( cdl.get( "batchSizeQueries" ) );
-        numberOfSimpleKnnIntFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnIntFeatureQueries" ) );
-        numberOfSimpleKnnRealFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnRealFeatureQueries" ) );
-        numberOfSimpleMetadataQueries = Integer.parseInt( cdl.get( "numberOfSimpleMetadataQueries" ) );
-        numberOfSimpleKnnIdIntFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnIdIntFeatureQueries" ) );
-        numberOfSimpleKnnIdRealFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnIdRealFeatureQueries" ) );
-        numberOfMetadataKnnIntFeatureQueries = Integer.parseInt( cdl.get( "numberOfMetadataKnnIntFeatureQueries" ) );
-        numberOfMetadataKnnRealFeatureQueries = Integer.parseInt( cdl.get( "numberOfMetadataKnnRealFeatureQueries" ) );
-        numberOfSimpleKnnRealCrossJoinQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnRealCrossJoinQueries" ) );
-        numberOfMetadataKnnRealCrossJoinQueries = Integer.parseInt( cdl.get( "numberOfMetadataKnnRealCrossJoinQueries" ) );
-        numberOfSimpleKnnRealFeatureFilteredQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnRealFeatureFilteredQueries") );
-        numberOfSimpleKnnBooleanFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnBooleanFeatureQueries" ) );
-        numberOfSimpleKnnBooleanFeatureFilteredQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnBooleanFeatureFilteredQueries" ) );
+        numberOfSimpleKnnIntFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnIntFeatureQueries" ) ) * multiplier;
+        numberOfSimpleKnnRealFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnRealFeatureQueries" ) ) * multiplier;
+        numberOfSimpleMetadataQueries = Integer.parseInt( cdl.get( "numberOfSimpleMetadataQueries" ) ) * multiplier;
+        numberOfSimpleKnnIdIntFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnIdIntFeatureQueries" ) ) * multiplier;
+        numberOfSimpleKnnIdRealFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnIdRealFeatureQueries" ) ) * multiplier;
+        numberOfMetadataKnnIntFeatureQueries = Integer.parseInt( cdl.get( "numberOfMetadataKnnIntFeatureQueries" ) ) * multiplier;
+        numberOfMetadataKnnRealFeatureQueries = Integer.parseInt( cdl.get( "numberOfMetadataKnnRealFeatureQueries" ) ) * multiplier;
+        numberOfSimpleKnnRealCrossJoinQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnRealCrossJoinQueries" ) ) * multiplier;
+        numberOfMetadataKnnRealCrossJoinQueries = Integer.parseInt( cdl.get( "numberOfMetadataKnnRealCrossJoinQueries" ) ) * multiplier;
+        numberOfSimpleKnnRealFeatureFilteredQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnRealFeatureFilteredQueries") ) * multiplier;
+        numberOfSimpleKnnBooleanFeatureQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnBooleanFeatureQueries" ) ) * multiplier;
+        numberOfSimpleKnnBooleanFeatureFilteredQueries = Integer.parseInt( cdl.get( "numberOfSimpleKnnBooleanFeatureFilteredQueries" ) ) * multiplier;
         //TODO: insert missing
 //        numberOfCombinedQueries = getIntProperty( properties, "numberOfCombinedQueries" ) * multiplier;
         limitKnnQueries = Integer.parseInt( cdl.get( "limitKnnQueries" ) );
@@ -204,15 +143,14 @@ public class VectorBenchConfig extends AbstractConfig {
     }
 
 
-    // For MultiBench
-    protected VectorBenchConfig(String scenario, String system, Map<String, String> cdl ) {
-        super( scenario, system, cdl );
+    public VectorBenchConfig( Map<String, String> cdl ) {
+        this( cdl, cdl.get( "store" ), 1 );
     }
 
 
     // For MultiBench
-    protected VectorBenchConfig(String scenario, String system, Properties properties ) {
-        super( scenario, system, properties );
+    protected VectorBenchConfig(String scenario, String system, Map<String, String> cdl ) {
+        super( scenario, system, cdl );
     }
 
 

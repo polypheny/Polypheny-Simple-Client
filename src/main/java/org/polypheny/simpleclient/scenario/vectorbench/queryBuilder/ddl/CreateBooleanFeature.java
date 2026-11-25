@@ -67,10 +67,10 @@ public class CreateBooleanFeature extends QueryBuilder {
 
         @Override
         public String getSql() {
-            String elementsNullable = supportsNotNullArray ? " NOT NULL " : " ";
+            String arrayType = supportsNotNullArray ? " VECTOR(" + this.dimension + ")" : " ARRAY(1, " + this.dimension + ")";
             String sql = "CREATE TABLE knn_booleanfeature ("
                     + "id INTEGER NOT NULL, "
-                    + "feature BOOLEAN" + elementsNullable + "ARRAY(1, " + this.dimension + "), "
+                    + "feature BOOLEAN" + arrayType + ", "
                     + "category VARCHAR(50), "
                     + "PRIMARY KEY(id))";
             if ( this.store != null ) {
