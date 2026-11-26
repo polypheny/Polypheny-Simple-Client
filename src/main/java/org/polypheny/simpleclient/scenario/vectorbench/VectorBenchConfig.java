@@ -91,10 +91,11 @@ public class VectorBenchConfig extends AbstractConfig {
 
         supportsNotNullArray = cdl.get( "supportsNotNullArray" ) == null || Boolean.parseBoolean( cdl.get( "supportsNotNullArray" ) );
 
-        if ( dataStoreFeature.equals( dataStoreMetadata ) ) {
-            dataStores.add( dataStoreFeature );
-        } else {
-            dataStores.add( dataStoreFeature );
+        // Assume hsqldb is already added before as a default, we have to remove it here, otherwise Scenario#findMatchingDataStoreName(...) throws
+        // when called from VectorBench#resolveStores(...).
+        dataStores.clear();
+        dataStores.add( dataStoreFeature );
+        if ( !dataStoreFeature.equals( dataStoreMetadata ) ) {
             dataStores.add( dataStoreMetadata );
         }
 
